@@ -85,7 +85,17 @@ internal data class MslOutgoing(val messageId: Long, val wire: String)
 internal class MslWire(private val crypto: MslCrypto, private val random: SecureRandom = SecureRandom()) {
     fun handshake(identity: String, locale: String): MslOutgoing {
         val id = nextId()
-        val headerData = commonHeader(id, locale).put("keyrequestdata", JSONArray().put(crypto.keyRequest()))
+        // Include explicit handshake metadata and supported encodings for key exchange.
+        val headerData = commonHeader(id, locale)
+            .put("handshake", true)
+            .put("timestamp", System.currentTimeMillis() / 1000L)
+            .put("sender", identity)
+            .put("nonreplayable", false)
+            .put("recipient", "Netflix")
+            .put("keyrequestdata", JSONArray().put(crypto.keyRequest()))
+        headerData.getJSONObject("capabilities")
+            .put("compressionalgos", JSONArray().put("GZIP"))
+            .put("encoderformats", JSONArray().put("JSON"))
         val header = JSONObject()
             .put("entityauthdata", JSONObject().put("scheme", "NONE").put("authdata", JSONObject().put("identity", identity)))
             .put("headerdata", MslEncoding.encode(MslEncoding.utf8(headerData.toString())))

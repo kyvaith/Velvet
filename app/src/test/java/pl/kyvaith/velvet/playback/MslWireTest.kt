@@ -27,6 +27,25 @@ class MslWireTest {
         expectFailure { MslWire.parseObjects("{\"payload\":") }
     }
 
+    @Test fun `handshake carries the complete MSL handshake header`() {
+        val outgoing = MslWire(crypto).handshake("NFANDROID1-PXA-P-fixture", "pl-PL")
+        val parts = MslWire.parseObjects(outgoing.wire)
+        val header = MslEncoding.json(MslEncoding.decode(parts[0].getString("headerdata")))
+        assertEquals(outgoing.messageId, header.getLong("messageid"))
+        assertTrue(header.getBoolean("renewable"))
+        assertTrue(header.getBoolean("handshake"))
+        assertEquals("NFANDROID1-PXA-P-fixture", header.getString("sender"))
+        assertEquals("Netflix", header.getString("recipient"))
+        assertFalse(header.getBoolean("nonreplayable"))
+        assertTrue(header.getLong("timestamp") > 0L)
+        val capabilities = header.getJSONObject("capabilities")
+        assertEquals("GZIP", capabilities.getJSONArray("compressionalgos").getString(0))
+        assertEquals("JSON", capabilities.getJSONArray("encoderformats").getString(0))
+        assertEquals("pl-PL", capabilities.getJSONArray("languages").getString(0))
+        assertEquals(1, capabilities.getJSONArray("languages").length())
+        assertEquals("WIDEVINE", header.getJSONArray("keyrequestdata").getJSONObject(0).getString("scheme"))
+    }
+
     @Test fun `MSL response ID increments request ID and wraps at maximum safe integer`() {
         assertEquals(43L, MslWire.responseMessageId(42))
         assertEquals(0L, MslWire.responseMessageId(9007199254740991L))
